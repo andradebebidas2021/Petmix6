@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PetMix PRO</title>
+
+<style>
+body{
+margin:0;
+font-family:Arial;
+background:#eef3ff;
+}
+
+header{
+background:#1e5eff;
+color:white;
+padding:15px;
+text-align:center;
+font-weight:bold;
+}
+
+.sub{font-size:12px;opacity:.9;}
+
+.container{padding:15px;padding-bottom:90px;}
+
+.card{
+background:white;
+padding:15px;
+border-radius:12px;
+margin-bottom:12px;
+box-shadow:0 2px 8px rgba(0,0,0,.08);
+}
+
+input,select{
+width:100%;
+padding:10px;
+margin:6px 0;
+border-radius:8px;
+border:1px solid #ccc;
+}
+
+button{
+width:100%;
+padding:10px;
+background:#1e5eff;
+border:none;
+color:white;
+border-radius:8px;
+font-weight:bold;
+margin-top:5px;
+}
+
+.venda-btn{
+background:#00d084 !important;
+color:black !important;
+}
+
+.danger{
+background:#ff4d4d !important;
+color:white !important;
+}
+
+nav{
+position:fixed;
+bottom:0;
+left:0;
+right:0;
+display:flex;
+background:white;
+box-shadow:0 -2px 10px rgba(0,0,0,0.1);
+}
+
+nav button{
+flex:1;
+border:none;
+background:none;
+color:#1e5eff;
+padding:12px;
+font-weight:bold;
+}
+
+section{display:none;}
+section.active{display:block;}
+
+.item{
+padding:10px 0;
+border-bottom:1px solid #eee;
+}
+
+.small{font-size:13px;color:#666;}
+.total{font-size:18px;font-weight:bold;color:#1e5eff;}
+</style>
+</head>
+
+<body>
+
+<header>
+PETMIX PRO
+<div class="sub">Vendedor: Raimundo</div>
+</header>
+
+<div class="container">
+
+<!-- PRODUTOS -->
+<section id="produtos" class="active">
+
+<div class="card">
+<h3>Cadastro de Produto</h3>
+
+<input id="nome" placeholder="Nome">
+<input id="custo" type="number" placeholder="Custo KG">
+<input id="venda" type="number" placeholder="Preço KG">
+<input id="qtd" type="number" placeholder="Estoque KG">
+
+<button onclick="addProduto()">Salvar Produto</button>
+</div>
+
+<div class="card">
+<h3>Produtos</h3>
+<div id="lista"></div>
+</div>
+
+</section>
+
+<!-- VENDAS -->
+<section id="vendas">
+
+<div class="card">
+<h3>Nova Venda</h3>
+
+<select id="vprod"></select>
+
+<input id="vqtd" type="number" placeholder="KG">
+<input id="vvalor" type="number" placeholder="Valor pago">
+
+<button class="venda-btn" onclick="venderKG()">Vender por KG</button>
+<button class="venda-btn" onclick="venderValor()">Vender por VALOR</button>
+
+<button class="danger" onclick="resetar()">Zerar Vendas</button>
+<button class="danger" onclick="fecharCaixa()">🔴 Fechar Caixa do Dia</button>
+</div>
+
+<div class="card">
+<h3>VENDAS DO DIA (DETALHADO)</h3>
+<div id="relatorio"></div>
+</div>
+
+</section>
+
+<!-- CAIXA -->
+<section id="caixa">
+
+<div class="card">
+<h3>Resumo Atual</h3>
+<p>Total: <span id="tv" class="total">R$ 0</span></p>
+<p>Lucro: <span id="tl" class="total">R$ 0</span></p>
+</div>
+
+<div class="card">
+<h3>Caixas Fechados</h3>
+<div id="caixas"></div>
+</div>
+
+</section>
+
+</div>
+
+<nav>
+<button onclick="abrir('produtos')">Produtos</button>
+<button onclick="abrir('vendas')">Vendas</button>
+<button onclick="abrir('caixa')">Caixa</button>
+</nav>
+
+<script>
+
+let produtos = JSON.parse(localStorage.getItem("produtos")||"[]");
+let vendas = JSON.parse(localStorage.getItem("vendas")||"[]");
+let caixas = JSON.parse(localStorage.getItem("caixas")||"[]");
+
+function salvar(){
+localStorage.setItem("produtos",JSON.stringify(produtos));
+localStorage.setItem("vendas",JSON.stringify(vendas));
+localStorage.setItem("caixas",JSON.stringify(caixas));
+render();
+}
+
+/* ================= PRODUTOS ================= */
+
+function addProduto(){
+produtos.push({
+nome:nome.value,
+custo:+custo.value,
+venda:+venda.value,
+qtd:+qtd.value
+});
+salvar();
+nome.value="";custo.value="";venda.value="";qtd.value="";
+}
+
+function editarProduto(i){
+let p=produtos[i];
+let e=prompt("Estoque KG:",p.qtd);
+let c=prompt("Custo KG:",p.custo);
+let v=prompt("Venda KG:",p.venda);
+if(e!=null)p.qtd=+e;
+if(c!=null)p.custo=+c;
+if(v!=null)p.venda=+v;
+salvar();
+}
+
+/* ================= VENDA KG ================= */
+
+function venderKG(){
+
+let p=produtos.find(x=>x.nome==vprod.value);
+let q=+vqtd.value;
+
+if(!p || p.qtd < q) return alert("Estoque insuficiente");
+
+p.qtd -= q;
+
+let venda = {
+nome:p.nome,
+qtd:q,
+total:q*p.venda,
+lucro:(q*p.venda)-(q*p.custo),
+data:new Date()
+};
+
+vendas.push(venda);
+salvar();
+renderVendas();
+}
+
+/* ================= VENDA VALOR ================= */
+
+function venderValor(){
+
+let p=produtos.find(x=>x.nome==vprod.value);
+let valor=+vvalor.value;
+
+let q=valor/p.venda;
+
+if(!p || p.qtd < q) return alert("Estoque insuficiente");
+
+p.qtd -= q;
+
+let venda = {
+nome:p.nome,
+qtd:q,
+total:valor,
+lucro:valor-(q*p.custo),
+data:new Date()
+};
+
+vendas.push(venda);
+salvar();
+renderVendas();
+}
+
+/* ================= RESET ================= */
+
+function resetar(){
+if(confirm("Zerar vendas do dia?")){
+vendas=[];
+salvar();
+renderVendas();
+}
+}
+
+/* ================= FECHAR CAIXA ================= */
+
+function fecharCaixa(){
+
+if(vendas.length===0){
+alert("Nenhuma venda hoje");
+return;
+}
+
+let total=vendas.reduce((a,b)=>a+b.total,0);
+let lucro=vendas.reduce((a,b)=>a+b.lucro,0);
+
+caixas.push({
+data:new Date().toLocaleDateString(),
+total,
+lucro,
+vendedor:"Raimundo",
+vendas:JSON.parse(JSON.stringify(vendas))
+});
+
+vendas=[];
+salvar();
+renderVendas();
+
+alert("Caixa fechado com sucesso!");
+}
+
+/* ================= RENDER VENDAS ================= */
+
+function renderVendas(){
+
+relatorio.innerHTML = vendas.length === 0
+? "<p>Nenhuma venda hoje</p>"
+: vendas.map(v=>`
+<div class="item">
+<b>${v.nome}</b><br>
+${v.qtd.toFixed(2)} kg<br>
+R$ ${v.total.toFixed(2)}<br>
+Lucro: R$ ${v.lucro.toFixed(2)}<br>
+<small>${new Date(v.data).toLocaleTimeString()}</small>
+</div>
+`).join("");
+}
+
+/* ================= RENDER GERAL ================= */
+
+function render(){
+
+lista.innerHTML=produtos.map((p,i)=>
+`<div class="item">
+<b>${p.nome}</b><br>
+${p.qtd}kg | C:${p.custo} V:${p.venda}
+<button onclick="editarProduto(${i})">Editar</button>
+</div>`).join("");
+
+vprod.innerHTML=produtos.map(p=>
+`<option value="${p.nome}">${p.nome}</option>`).join("");
+
+let total=vendas.reduce((a,b)=>a+b.total,0);
+let lucro=vendas.reduce((a,b)=>a+b.lucro,0);
+
+tv.innerText="R$ "+total.toFixed(2);
+tl.innerText="R$ "+lucro.toFixed(2);
+
+caixas.innerHTML=caixas.map((c,i)=>
+`<div class="item">
+<b>${c.data}</b><br>
+Total: R$ ${c.total.toFixed(2)}<br>
+Lucro: R$ ${c.lucro.toFixed(2)}<br>
+
+<button onclick="alert(
+'CAIXA DETALHADO\\n\\n' + 
+c.vendas.map(v=>v.nome+' - '+v.qtd.toFixed(2)+'kg - R$ '+v.total.toFixed(2)).join('\\n')
+)">
+Ver vendas</button>
+</div>
+`).join("");
+
+renderVendas();
+}
+
+/* ================= NAV ================= */
+
+function abrir(id){
+document.querySelectorAll("section").forEach(s=>s.classList.remove("active"));
+document.getElementById(id).classList.add("active");
+}
+
+render();
+
+</script>
+
+</body>
+</html>
